@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>आदर्श रिटेल्स - Online Grocery</title>
+    <meta name="theme-color" content="#059669">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -52,6 +55,18 @@
     </header>
 
     <main class="max-w-6xl mx-auto">
+        <!-- Install App Banner - NEW -->
+        <div id="install-banner" class="mx-3 mt-3 p-4 rounded-3xl bg-gray-900 text-white flex items-center justify-between shadow-xl hidden">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-500 text-white font-extrabold px-3 py-2 rounded-2xl text-base">AR</div>
+                <div>
+                    <p class="font-bold text-sm">App Download Karein</p>
+                    <p class="text-xs text-gray-300">Fast • Offline • Home Screen pe rahega</p>
+                </div>
+            </div>
+            <button onclick="installApp()" class="bg-emerald-500 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap">Install</button>
+        </div>
+
         <!-- Hero Card -->
         <div class="mx-3 mt-3 p-6 rounded-3xl text-white shadow-2xl" style="background: linear-gradient(135deg, #10B981 0%, #059669 50%, #047857 100%);">
             <div class="flex justify-between items-start">
@@ -100,7 +115,6 @@
         </div>
         <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50"></div>
         <div class="border-t bg-white p-5 shadow-2xl">
-            <!-- Coupon Section -->
             <div class="mb-4">
                 <div class="flex gap-2">
                     <input type="text" id="coupon-code" placeholder="Coupon Code" class="flex-1 p-3 border-2 border-gray-200 rounded-xl text-sm font-medium uppercase">
@@ -142,7 +156,6 @@
         </div>
 
         <div class="p-5 space-y-6">
-            <!-- Payment -->
             <div>
                 <h3 class="font-bold text-gray-900 mb-3 text-base">Select Payment Method</h3>
                 <div class="space-y-3">
@@ -165,7 +178,6 @@
                 </div>
             </div>
 
-            <!-- UPI Section -->
             <div id="upi-section" class="hidden">
                 <div class="bg-emerald-50 border-2 border-emerald-200 rounded-3xl p-5">
                     <p class="text-sm font-bold text-gray-900 mb-4 text-center">Scan QR to Pay</p>
@@ -185,7 +197,6 @@
                 </div>
             </div>
 
-            <!-- Address -->
             <div>
                 <h3 class="font-bold text-gray-900 mb-3 text-base">Delivery Address</h3>
                 <textarea id="customer-address" rows="3" placeholder="House No, Street, Landmark, Area..." class="w-full p-4 border-2 border-gray-200 rounded-2xl text-sm font-medium" required></textarea>
@@ -195,14 +206,12 @@
                 <p id="location-text" class="text-xs text-gray-500 mt-2 hidden"></p>
             </div>
 
-            <!-- Contact -->
             <div>
                 <h3 class="font-bold text-gray-900 mb-3 text-base">Contact Details</h3>
                 <input type="text" id="customer-name" placeholder="Your Full Name *" class="w-full p-4 border-2 border-gray-200 rounded-2xl text-sm mb-3 font-medium" required>
                 <input type="tel" id="customer-phone" placeholder="Mobile Number *" maxlength="10" class="w-full p-4 border-2 border-gray-200 rounded-2xl text-sm font-medium" required>
             </div>
 
-            <!-- Summary -->
             <div class="bg-gray-50 rounded-2xl p-5">
                 <div class="flex justify-between text-sm mb-2.5">
                     <span class="text-gray-600">Subtotal</span>
@@ -228,12 +237,10 @@
         </div>
     </div>
 
-    <!-- WhatsApp Float -->
     <a href="https://wa.me/918298827509?text=Namaste%20Adarsh%20Retails" class="fixed bottom-28 right-5 bg-green-500 text-white p-4 rounded-full shadow-2xl z-30 hover:scale-110 transition">
         <i class="fab fa-whatsapp text-3xl"></i>
     </a>
 
-    <!-- Sticky Cart -->
     <div id="checkout-bar" class="fixed bottom-0 left-0 right-0 bg-white p-4 shadow-2xl border-t hidden z-30">
         <button onclick="openCart()" class="w-full btn-primary text-white py-4 rounded-2xl font-bold flex justify-between items-center px-6 shadow-xl text-base">
             <span id="cart-summary">0 Items</span>
@@ -242,6 +249,35 @@
     </div>
 
 <script>
+// ===== PWA - Install App + Service Worker - NEW =====
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').classList.remove('hidden');
+});
+async function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      document.getElementById('install-banner').classList.add('hidden');
+    }
+    deferredPrompt = null;
+  } else {
+    alert('Chrome ke menu (3 dots) > Add to Home Screen / Install App pe click karo');
+  }
+}
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.add('hidden');
+});
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(() => console.log('SW Registered')).catch(err => console.log('SW Fail', err));
+  });
+}
+// ===== PWA END =====
+
 const UPI_ID = '9334922498@ybl';
 const WHATSAPP_NUMBER = '918298827509';
 let userLocation = null;
@@ -362,18 +398,15 @@ let cart = {};
 let currentCategory = 'All';function renderProducts() {
     const searchText = document.getElementById('search').value.toLowerCase();
     const list = document.getElementById('product-list');
-
     const filtered = products.filter(p => {
         const matchCat = currentCategory === 'All' || p.cat === currentCategory;
         const matchSearch = p.name.toLowerCase().includes(searchText);
         return matchCat && matchSearch;
     });
-
     if(filtered.length === 0) {
         list.innerHTML = '<div class="col-span-2 text-center text-gray-400 py-16"><i class="fa fa-search text-5xl mb-4"></i><p class="font-semibold text-gray-600">No products found</p></div>';
         return;
     }
-
     list.innerHTML = filtered.map(p => `
         <div class="product-card bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
             <div class="aspect-square bg-gradient-to-br from-gray-50 to-gray-100 p-4 relative">
@@ -404,7 +437,6 @@ let currentCategory = 'All';function renderProducts() {
         </div>
     `).join('');
 }
-
 function updateCart(id, change) {
     cart[id] = (cart[id] || 0) + change;
     if (cart[id] <= 0) delete cart[id];
@@ -412,17 +444,14 @@ function updateCart(id, change) {
     renderProducts();
     if(document.getElementById('cart-modal').classList.contains('open')) renderCartModal();
 }
-
 function updateCartUI() {
     const totalItems = Object.values(cart).reduce((a, b) => a + b, 0);
     const totalPrice = Object.keys(cart).reduce((sum, id) => {
         const p = products.find(x => x.id == id);
         return sum + p.price * cart[id];
     }, 0);
-
     const countEl = document.getElementById('cart-count');
     const barEl = document.getElementById('checkout-bar');
-
     if (totalItems > 0) {
         countEl.textContent = totalItems;
         countEl.classList.remove('hidden');
@@ -433,25 +462,21 @@ function updateCartUI() {
         barEl.classList.add('hidden');
     }
 }
-
 function openCart() {
     renderCartModal();
     document.getElementById('cart-backdrop').classList.remove('hidden');
     document.getElementById('cart-modal').classList.add('open');
     document.body.style.overflow = 'hidden';
 }
-
 function closeCart() {
     document.getElementById('cart-backdrop').classList.add('hidden');
     document.getElementById('cart-modal').classList.remove('open');
     document.body.style.overflow = 'auto';
 }
-
 function renderCartModal() {
     const cartItemsDiv = document.getElementById('cart-items');
     const cartIds = Object.keys(cart);
     const checkoutBtn = document.querySelector('#cart-modal button[onclick="openCheckout()"]');
-
     if(cartIds.length === 0) {
         cartItemsDiv.innerHTML = '<div class="text-center text-gray-400 py-20"><i class="fa fa-shopping-bag text-6xl mb-4"></i><p class="font-bold text-gray-600 text-lg">Your cart is empty</p><p class="text-xs mt-2">Add items to get started</p></div>';
         document.getElementById('cart-subtotal').textContent = '₹0';
@@ -461,17 +486,14 @@ function renderCartModal() {
         checkoutBtn.classList.add('opacity-50', 'cursor-not-allowed');
         return;
     }
-
     checkoutBtn.disabled = false;
     checkoutBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-
     let subtotal = 0;
     cartItemsDiv.innerHTML = cartIds.map(id => {
         const p = products.find(x => x.id == id);
         const qty = cart[id];
         const itemTotal = p.price * qty;
         subtotal += itemTotal;
-
         return `
             <div class="bg-white rounded-2xl p-4 flex gap-4 shadow-md border border-gray-100">
                 <img src="${p.img}" alt="${p.name}" class="w-20 h-20 object-contain rounded-xl bg-gray-50 flex-shrink-0">
@@ -488,16 +510,13 @@ function renderCartModal() {
             </div>
         `;
     }).join('');
-
     const delivery = subtotal >= 499? 0 : 40;
     const discount = appliedCoupon? coupons[appliedCoupon] : 0;
     const total = subtotal + delivery - discount;
-
     document.getElementById('cart-subtotal').textContent = `₹${subtotal}`;
     document.getElementById('cart-delivery').textContent = delivery === 0? 'FREE' : `₹${delivery}`;
     document.getElementById('cart-delivery').className = delivery === 0? 'font-bold text-emerald-600' : 'font-bold text-gray-900';
     document.getElementById('cart-total').textContent = `₹${total}`;
-
     if(discount > 0) {
         document.getElementById('discount-row').style.display = 'flex';
         document.getElementById('cart-discount').textContent = `-₹${discount}`;
@@ -505,11 +524,9 @@ function renderCartModal() {
         document.getElementById('discount-row').style.display = 'none';
     }
 }
-
 function applyCoupon() {
     const code = document.getElementById('coupon-code').value.trim().toUpperCase();
     const msgEl = document.getElementById('coupon-msg');
-
     if(coupons[code]) {
         appliedCoupon = code;
         msgEl.textContent = `✅ Coupon Applied! ₹${coupons[code]} discount`;
@@ -523,7 +540,6 @@ function applyCoupon() {
         msgEl.classList.remove('hidden');
     }
 }
-
 function openCheckout() {
     if(Object.keys(cart).length === 0) {
         alert('Cart is empty!');
@@ -535,12 +551,10 @@ function openCheckout() {
     updateCheckoutSummary();
     generateQR();
 }
-
 function closeCheckout() {
     document.getElementById('checkout-backdrop').classList.add('hidden');
     document.getElementById('checkout-modal').classList.remove('open');
 }
-
 function updateCheckoutSummary() {
     const subtotal = Object.keys(cart).reduce((sum, id) => {
         const p = products.find(x => x.id == id);
@@ -549,13 +563,11 @@ function updateCheckoutSummary() {
     const delivery = subtotal >= 499? 0 : 40;
     const discount = appliedCoupon? coupons[appliedCoupon] : 0;
     const total = subtotal + delivery - discount;
-
     document.getElementById('checkout-subtotal').textContent = `₹${subtotal}`;
     document.getElementById('checkout-delivery').textContent = delivery === 0? 'FREE' : `₹${delivery}`;
     document.getElementById('checkout-delivery').className = delivery === 0? 'font-bold text-emerald-600' : 'font-bold text-gray-900';
     document.getElementById('checkout-total').textContent = `₹${total}`;
     document.getElementById('upi-amount').textContent = `₹${total}`;
-
     if(discount > 0) {
         document.getElementById('checkout-discount-row').style.display = 'flex';
         document.getElementById('checkout-discount').textContent = `-₹${discount}`;
@@ -563,7 +575,6 @@ function updateCheckoutSummary() {
         document.getElementById('checkout-discount-row').style.display = 'none';
     }
 }
-
 function generateQR() {
     const subtotal = Object.keys(cart).reduce((sum, id) => {
         const p = products.find(x => x.id == id);
@@ -573,7 +584,6 @@ function generateQR() {
     const discount = appliedCoupon? coupons[appliedCoupon] : 0;
     const total = subtotal + delivery - discount;
     const upiLink = `upi://pay?pa=${UPI_ID}&pn=Adarsh Retails&am=${total}&cu=INR`;
-
     if (typeof QRCode!== 'undefined' && document.getElementById('qr-code')) {
         QRCode.toCanvas(document.getElementById('qr-code'), upiLink, {
             width: 220,
@@ -584,7 +594,6 @@ function generateQR() {
         document.getElementById('qr-container').innerHTML = `<div class="text-center p-8 bg-gray-100 rounded-xl"><i class="fa fa-qrcode text-6xl text-gray-400 mb-3"></i><p class="text-sm font-bold text-gray-900 mb-1">UPI ID: ${UPI_ID}</p><p class="text-xs text-gray-600">Scan using PhonePe/GPay/Paytm</p><p class="text-lg font-extrabold text-emerald-600 mt-2">Amount: ₹${total}</p></div>`;
     }
 }
-
 document.querySelectorAll('input[name="payment"]').forEach(radio => {
     radio.addEventListener('change', (e) => {
         if(e.target.value === 'upi') {
@@ -595,18 +604,15 @@ document.querySelectorAll('input[name="payment"]').forEach(radio => {
         }
     });
 });
-
 function getLocation() {
     if(navigator.geolocation) {
         document.getElementById('location-text').textContent = 'Fetching location...';
         document.getElementById('location-text').classList.remove('hidden');
-
         navigator.geolocation.getCurrentPosition(async (position) => {
             userLocation = {
                 lat: position.coords.latitude,
                 lng: position.coords.longitude
             };
-
             try {
                 const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${userLocation.lat}&lon=${userLocation.lng}&format=json`);
                 const data = await res.json();
@@ -622,28 +628,23 @@ function getLocation() {
         });
     }
 }
-
 function placeOrder() {
     const paymentMethod = document.querySelector('input[name="payment"]:checked').value;
     const name = document.getElementById('customer-name').value.trim();
     const phone = document.getElementById('customer-phone').value.trim();
     const address = document.getElementById('customer-address').value.trim();
     const screenshot = document.getElementById('payment-screenshot').files[0];
-
     if(!name ||!phone ||!address) {
         alert('Please fill all required fields');
         return;
     }
-
     if(paymentMethod === 'upi' &&!screenshot) {
         alert('Please upload payment screenshot');
         return;
     }
-
     let msg = `*🛒 New Order - आदर्श रिटेल्स*%0A%0A`;
     msg += `*Customer:* ${name}%0A*Phone:* ${phone}%0A%0A`;
     msg += `*Order Items:*%0A`;
-
     let total = 0;
     Object.keys(cart).forEach(id => {
         const p = products.find(x => x.id == id);
@@ -651,30 +652,24 @@ function placeOrder() {
         total += subtotal;
         msg += `• ${p.name} (${p.unit}) x ${cart[id]} = ₹${subtotal}%0A`;
     });
-
     const delivery = total >= 499? 0 : 40;
     const discount = appliedCoupon? coupons[appliedCoupon] : 0;
     const finalTotal = total + delivery - discount;
-
     msg += `%0A*Subtotal:* ₹${total}%0A`;
     if(discount > 0) msg += `*Coupon (${appliedCoupon}):* -₹${discount}%0A`;
     msg += `*Delivery:* ${delivery === 0? 'FREE' : '₹' + delivery}%0A`;
     msg += `*Total Amount:* ₹${finalTotal}%0A%0A`;
     msg += `*Payment Method:* ${paymentMethod === 'cod'? 'Cash on Delivery' : 'UPI Paid'}%0A%0A`;
     msg += `*Delivery Address:*%0A${address}%0A`;
-
     if(userAddress) {
         msg += `%0A*GPS Location:* ${userAddress}%0A`;
     } else if(userLocation) {
         msg += `%0A*Location:* https://maps.google.com/?q=${userLocation.lat},${userLocation.lng}%0A`;
     }
-
     if(paymentMethod === 'upi') {
         msg += `%0A*Payment Screenshot:* Please check the image sent below 👇`;
     }
-
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${msg}`, '_blank');
-
     setTimeout(() => {
         alert('Order placed! Please send payment screenshot on WhatsApp.');
         closeCheckout();
@@ -690,7 +685,6 @@ function placeOrder() {
         document.getElementById('coupon-msg').classList.add('hidden');
     }, 500);
 }
-
 function filterCategory(cat) {
     currentCategory = cat;
     document.querySelectorAll('.category-btn').forEach(btn => {
@@ -703,9 +697,7 @@ function filterCategory(cat) {
     });
     renderProducts();
 }
-
 function filterProducts() { renderProducts(); }
-
 renderProducts();
 </script>
 </body>
