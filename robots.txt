@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://adarshretails.vercel.app/sitemap.xml
