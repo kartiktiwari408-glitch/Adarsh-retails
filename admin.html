@@ -72,7 +72,7 @@
     <main id="view" class="flex-1 min-w-0 p-3 sm:p-5 pb-28 md:pb-8 max-w-5xl"></main>
   </div>
 
-  <nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t shadow-2xl z-30 grid grid-cols-6"></nav>
+  <nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t shadow-2xl z-30 grid grid-cols-7"></nav>
 </div>
 
 <div id="modal-root"></div>
@@ -124,6 +124,7 @@ const STATUS = {
 const NAV = [
   { id: 'dashboard',  icon: 'fa-chart-line',  label: 'Dashboard' },
   { id: 'orders',     icon: 'fa-bag-shopping', label: 'Orders' },
+  { id: 'customers',  icon: 'fa-users',        label: 'Customers' },
   { id: 'products',   icon: 'fa-box',          label: 'Products' },
   { id: 'categories', icon: 'fa-layer-group',  label: 'Categories' },
   { id: 'coupons',    icon: 'fa-ticket',       label: 'Coupons' },
@@ -251,7 +252,7 @@ function go(tab) {
     b.classList.toggle('active', b.dataset.nav === tab);
   });
   window.scrollTo(0, 0);
-  const views = { dashboard: viewDashboard, orders: viewOrders, products: viewProducts, categories: viewCategories, coupons: viewCoupons, settings: viewSettings };
+  const views = { dashboard: viewDashboard, orders: viewOrders, customers: viewCustomers, products: viewProducts, categories: viewCategories, coupons: viewCoupons, settings: viewSettings };
   setView(loading());
   Promise.resolve(views[tab]()).catch(fail);
 }
@@ -399,7 +400,7 @@ function renderOrders(full) {
   const q = state.orderSearch.trim().toLowerCase();
   const list = state.orders.filter(o =>
     (state.orderFilter === 'all' || o.status === state.orderFilter) &&
-    (!q || String(o.order_no).includes(q) || o.customer_name.toLowerCase().includes(q) || o.phone.includes(q)));
+    (!q || String(o.order_no).includes(q) || o.customer_name.toLowerCase().includes(q) || o.phone.includes(q) || (o.user_email || '').toLowerCase().includes(q)));
 
   if (full) {
     setView(`
@@ -429,6 +430,7 @@ function orderCard(o) {
           <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${o.payment_method === 'upi' ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600'}">${o.payment_method === 'upi' ? 'UPI' : 'COD'}</span>
         </div>
         <p class="text-sm font-semibold truncate mt-0.5">${esc(o.customer_name)} · ${esc(o.phone)}</p>
+        ${o.user_email ? `<p class="text-xs text-gray-500 truncate">${esc(o.user_email)}</p>` : ''}
         <p class="text-xs text-gray-400">${fmtDate(o.created_at)} · ${items.length} items</p>
       </div>
       <div class="text-right"><p class="font-extrabold">${money(o.total)}</p><i class="chev fa fa-chevron-down text-gray-300 text-xs"></i></div>
@@ -508,6 +510,25 @@ function printOrder(id) {
   <div>Payment: ${o.payment_method === 'upi' ? 'UPI' : 'Cash on Delivery'}</div>
   <script>window.onload=function(){window.print()}<\/script></body></html>`);
   w.document.close();
+}
+
+/* =====================================================================
+   CUSTOMERS
+   ===================================================================== */
+async function viewCustomers() {
+  const list = unwrap(await sb.rpc('admin_customers'));
+  if (state.tab !== 'customers') return;
+  setView(`
+    <h2 class="text-xl font-extrabold mb-3">Customers <span class="text-sm text-gray-400">(${list.length})</span></h2>
+    <div class="space-y-2">${list.length ? list.map(c => `
+      <div class="bg-white rounded-2xl shadow-sm p-3.5">
+        <p class="font-bold">${esc(c.name || 'Customer')}</p>
+        <p class="text-sm text-gray-600 break-all">${esc(c.email)}</p>
+        ${c.phone ? `<a href="tel:${esc(c.phone)}" class="text-sm font-bold text-emerald-600">${esc(c.phone)}</a>` : ''}
+        ${(c.profile?.addresses || []).map(a => `<p class="text-xs mt-1">📍 <b>${esc(a.label)}:</b> ${esc(a.text)}${a.lat != null ? ` <a class="text-emerald-600 font-bold" target="_blank" rel="noopener" href="https://maps.google.com/?q=${Number(a.lat)},${Number(a.lng)}">Map</a>` : ''}</p>`).join('')}
+        ${c.profile?.phone && c.profile.phone !== c.phone ? `<p class="text-xs">Profile phone: ${esc(c.profile.phone)}</p>` : ''}
+        <p class="text-xs text-gray-500 mt-1">${c.order_count} order · ${money(c.total_spent)} · Last login: ${c.last_login ? fmtDate(c.last_login) : '—'}</p>
+      </div>`).join('') : empty('fa-users', 'Abhi kisi ne login nahi kiya')}</div>`);
 }
 
 /* =====================================================================
