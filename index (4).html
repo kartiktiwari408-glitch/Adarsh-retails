@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>आदर्श रिटेल्स - Online Grocery</title>
+    <meta name="theme-color" content="#059669">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <style>
+        * { font-family: 'Outfit', sans-serif; }
+    .product-card { transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+    .product-card:active { transform: scale(0.96); }
+    .cart-slide { transform: translateX(100%); transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
+    .cart-slide.open { transform: translateX(0); }
+    .modal-slide { transform: translateY(100%); transition: transform 0.3s ease; }
+    .modal-slide.open { transform: translateY(0); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5rem; }
+    .btn-primary { background: linear-gradient(135deg, #10B981 0%, #059669 100%); }
+    .btn-primary:active { transform: scale(0.96); }
+    .btn-primary[disabled] { opacity: .6; pointer-events: none; }
+    </style>
+</head>
+<body class="bg-gray-50 pb-28">
+
+    <!-- Top Offer -->
+    <div id="offer-text" class="bg-gradient-to-r from-emerald-600 to-emerald-500 text-white text-center text-xs py-2 px-2 font-semibold">
+        ⚡ Free Delivery on ₹499+ | Same Day Delivery
+    </div>
+
+    <!-- Store closed banner -->
+    <div id="closed-banner" class="hidden bg-red-600 text-white text-center text-sm py-2.5 px-3 font-bold"></div>
+
+    <!-- Header -->
+    <header class="bg-white sticky top-0 z-30 shadow-sm">
+        <div class="px-4 py-3 flex justify-between items-center max-w-6xl mx-auto">
+            <div class="flex items-center gap-3">
+                <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 text-white font-extrabold px-3 py-2 rounded-2xl text-base shadow-lg">AR</div>
+                <div>
+                    <h1 id="store-name" class="text-lg font-extrabold text-gray-900 leading-tight">आदर्श रिटेल्स</h1>
+                    <p class="text-xs text-gray-500 flex items-center gap-1 font-medium">
+                        <i class="fa fa-location-dot text-emerald-600"></i> <span id="store-location">Daltenganj, Palamu</span>
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <!-- LOGIN / USER - NEW -->
+                <div id="auth-area" class="flex items-center gap-2">
+                    <button id="loginBtn" onclick="loginWithGoogle()" class="bg-gray-900 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"><i class="fab fa-google"></i> Login</button>
+                    <div id="userArea" class="hidden items-center gap-2">
+                        <img id="userAvatar" src="" alt="" class="w-8 h-8 rounded-full border-2 border-emerald-500 hidden">
+                        <span id="userName" class="text-xs font-bold text-gray-900 max-w-[90px] truncate hidden sm:block"></span>
+                        <button onclick="openAccount()" class="bg-emerald-50 text-emerald-700 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap">My Orders</button>
+                    </div>
+                </div>
+                <a id="call-link" href="tel:8298827509" class="text-gray-800 text-xl" aria-label="Call"><i class="fa fa-phone"></i></a>
+                <div class="relative cursor-pointer" onclick="openCart()" aria-label="Cart">
+                    <i class="fa fa-shopping-bag text-gray-800 text-xl"></i>
+                    <span id="cart-count" class="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center hidden shadow-lg">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto">
+        <!-- Install App Banner -->
+        <div id="install-banner" class="mx-3 mt-3 p-4 rounded-3xl bg-gray-900 text-white flex items-center justify-between shadow-xl hidden">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-500 text-white font-extrabold px-3 py-2 rounded-2xl text-base">AR</div>
+                <div>
+                    <p class="font-bold text-sm">Download Our App</p>
+                    <p class="text-xs text-gray-300">Fast • Offline • Stays on your Home Screen</p>
+                </div>
+            </div>
+            <button onclick="installApp()" class="bg-emerald-500 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap">Install</button>
+        </div>
+
+        <!-- Hero Card -->
+        <div class="mx-3 mt-3 p-6 rounded-3xl text-white shadow-2xl" style="background: linear-gradient(135deg, #10B981 0%, #059669 50%, #047857 100%);">
+            <div class="flex justify-between items-start">
+                <div>
+                    <span id="hero-badge" class="text-xs bg-white/25 px-3 py-1 rounded-full font-semibold">Trusted by 5000+ Families</span>
+                    <h2 class="text-2xl font-extrabold mt-3 leading-tight">Fresh Groceries<br>At Your Doorstep</h2>
+                    <p id="hero-timing" class="text-sm mt-2 opacity-90">8 AM - 9 PM | COD + UPI</p>
+                </div>
+                <i class="fa fa-basket-shopping text-6xl opacity-10"></i>
+            </div>
+        </div>
+
+        <!-- Search -->
+        <div class="px-3 my-4">
+            <div class="relative">
+                <i class="fa fa-search absolute left-5 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                <input type="text" id="search" oninput="renderProducts()" placeholder="Search for Atta, Dal, Oil..." class="w-full pl-12 pr-4 py-4 bg-white border-2 border-gray-100 rounded-2xl text-sm shadow-sm focus:border-emerald-500 focus:outline-none font-medium">
+            </div>
+        </div>
+
+        <!-- Categories -->
+        <div class="px-3 mb-4">
+            <div id="category-bar" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+        </div>
+
+        <!-- Products Grid -->
+        <div id="product-list" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 px-3">
+            <div class="col-span-2 md:col-span-3 lg:col-span-4 text-center text-gray-400 py-16"><i class="fa fa-spinner fa-spin text-4xl mb-3"></i><p class="font-semibold">Loading products...</p></div>
+        </div>
+        <footer class="text-center text-xs text-gray-500 py-8 space-x-3">
+            <a href="contact.html" class="underline">Contact</a>
+            <a href="privacy.html" class="underline">Privacy Policy</a>
+            <a href="refund.html" class="underline">Returns &amp; Refunds</a>
+        </footer>
+    </main>
+
+    <!-- Cart Sidebar -->
+    <div id="cart-backdrop" class="fixed inset-0 bg-black/60 z-40 hidden backdrop-blur-sm" onclick="closeCart()"></div>
+    <div id="cart-modal" class="cart-slide fixed top-0 right-0 h-full w-full max-w-md bg-white z-50 flex flex-col shadow-2xl">
+        <div class="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-5 flex justify-between items-center">
+            <h2 class="text-xl font-bold"><i class="fa fa-shopping-bag"></i> My Cart</h2>
+            <button onclick="closeCart()" class="text-3xl w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10">&times;</button>
+        </div>
+        <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50"></div>
+        <div class="border-t bg-white p-5 shadow-2xl">
+            <div class="mb-4">
+                <div class="flex gap-2">
+                    <input type="text" id="coupon-code" placeholder="Coupon Code" class="flex-1 p-3 border-2 border-gray-200 rounded-xl text-sm font-medium uppercase">
+                    <button onclick="applyCoupon()" class="bg-gray-900 text-white px-5 rounded-xl font-bold text-sm">Apply</button>
+                </div>
+                <p id="coupon-msg" class="text-xs mt-2 hidden"></p>
+            </div>
+            <div class="space-y-2.5 mb-4 text-sm">
+                <div class="flex justify-between text-gray-600">
+                    <span>Item Total</span>
+                    <span id="cart-subtotal" class="font-bold text-gray-900">₹0</span>
+                </div>
+                <div class="flex justify-between text-gray-600" id="discount-row" style="display:none;">
+                    <span>Coupon Discount</span>
+                    <span id="cart-discount" class="font-bold text-green-600">-₹0</span>
+                </div>
+                <div class="flex justify-between text-gray-600">
+                    <span>Delivery Fee</span>
+                    <span id="cart-delivery" class="font-bold text-emerald-600">FREE</span>
+                </div>
+            </div>
+            <div class="flex justify-between mb-5 text-xl border-t pt-3">
+                <span class="font-extrabold text-gray-900">Total Amount</span>
+                <span id="cart-total" class="font-extrabold text-gray-900">₹0</span>
+            </div>
+            <button id="checkout-open-btn" onclick="openCheckout()" class="w-full btn-primary text-white py-4 rounded-2xl font-bold flex items-center justify-center gap-2 shadow-xl text-base">
+                Proceed to Checkout <i class="fa fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div id="checkout-backdrop" class="fixed inset-0 bg-black/60 z-50 hidden backdrop-blur-sm" onclick="closeCheckout()"></div>
+    <div id="checkout-modal" class="modal-slide fixed bottom-0 left-0 right-0 bg-white z-50 rounded-t-3xl max-h-[90vh] overflow-y-auto">
+        <div class="p-5 border-b sticky top-0 bg-white z-10">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-extrabold text-gray-900">Checkout</h2>
+                <button onclick="closeCheckout()" class="text-3xl text-gray-400 w-10 h-10">&times;</button>
+            </div>
+        </div>
+
+        <div class="p-5 space-y-6">
+            <!-- LOGIN PROMPT IN CHECKOUT - NEW -->
+            <div id="checkout-login-prompt" class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div>
+                    <p class="font-bold text-sm text-gray-900">Log in for faster checkout</p>
+                    <p class="text-xs text-gray-500 mt-0.5">Your name is filled in automatically</p>
+                </div>
+                <button onclick="loginWithGoogle()" class="bg-gray-900 text-white px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap"><i class="fab fa-google"></i> Login</button>
+            </div>
+            <div>
+                <h3 class="font-bold text-gray-900 mb-3 text-base">Select Payment Method</h3>
+                <div class="space-y-3">
+                    <label class="flex items-center gap-3 p-4 border-2 border-gray-200 rounded-2xl cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 transition">
+                        <input type="radio" name="payment" value="cod" checked class="w-5 h-5 text-emerald-600">
+                        <div class="flex-1">
+                            <p class="font-bold text-gray-900">Cash on Delivery</p>
+                            <p class="text-xs text-gray-500">Pay when you receive</p>
+                        </div>
+                        <i class="fa fa-money-bill text-emerald-600 text-2xl"></i>
+                    </label>
+                    <label class="flex items-center gap-3 p-4 border-2 border-gray-200 rounded-2xl cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 transition">
+                        <input type="radio" name="payment" value="upi" class="w-5 h-5 text-emerald-600">
+                        <div class="flex-1">
+                            <p class="font-bold text-gray-900">UPI Payment</p>
+                            <p class="text-xs text-gray-500">Pay now via UPI</p>
+                        </div>
+                        <i class="fa fa-qrcode text-emerald-600 text-2xl"></i>
+                    </label>
+                </div>
+            </div>
+
+            <div id="upi-section" class="hidden">
+                <div class="bg-emerald-50 border-2 border-emerald-200 rounded-3xl p-5">
+                    <p class="text-sm font-bold text-gray-900 mb-4 text-center">Scan QR to Pay</p>
+                    <div class="bg-white p-4 rounded-2xl flex justify-center mb-4 shadow-sm" id="qr-container">
+                        <canvas id="qr-code"></canvas>
+                    </div>
+                    <div class="text-center mb-4">
+                        <p class="text-xs text-gray-600">UPI ID:</p>
+                        <p id="upi-id-text" class="font-extrabold text-gray-900 text-base">9334922498@ybl</p>
+                        <p class="text-2xl font-extrabold text-emerald-600 mt-3" id="upi-amount">₹0</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-900 mb-2">Upload Payment Screenshot *</label>
+                        <input type="file" id="payment-screenshot" accept="image/*" class="w-full text-sm border-2 border-gray-200 rounded-xl p-3 bg-white">
+                        <p class="text-xs text-gray-500 mt-2">Upload the screenshot here after making the payment</p>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <h3 class="font-bold text-gray-900 mb-3 text-base">Delivery Address</h3>
+                <textarea id="customer-address" rows="3" placeholder="House No, Street, Landmark, Area..." class="w-full p-4 border-2 border-gray-200 rounded-2xl text-sm font-medium" required></textarea>
+                <button onclick="getLocation()" class="mt-3 text-emerald-600 text-sm font-bold flex items-center gap-2">
+                    <i class="fa fa-location-dot"></i> Use Current Location
+                </button>
+                <p id="location-text" class="text-xs text-gray-500 mt-2 hidden"></p>
+            </div>
+
+            <div>
+                <h3 class="font-bold text-gray-900 mb-3 text-base">Contact Details</h3>
+                <input type="text" id="customer-name" placeholder="Your Full Name *" maxlength="80" class="w-full p-4 border-2 border-gray-200 rounded-2xl text-sm mb-3 font-medium" required>
+                <input type="tel" id="customer-phone" placeholder="Mobile Number *" maxlength="10" inputmode="numeric" class="w-full p-4 border-2 border-gray-200 rounded-2xl text-sm font-medium" required>
+            </div>
+
+            <div class="bg-gray-50 rounded-2xl p-5">
+                <div class="flex justify-between text-sm mb-2.5">
+                    <span class="text-gray-600">Subtotal</span>
+                    <span class="font-bold text-gray-900" id="checkout-subtotal">₹0</span>
+                </div>
+                <div class="flex justify-between text-sm mb-2.5" id="checkout-discount-row" style="display:none;">
+                    <span class="text-gray-600">Coupon Discount</span>
+                    <span class="font-bold text-green-600" id="checkout-discount">-₹0</span>
+                </div>
+                <div class="flex justify-between text-sm mb-2.5">
+                    <span class="text-gray-600">Delivery</span>
+                    <span class="font-bold text-emerald-600" id="checkout-delivery">FREE</span>
+                </div>
+                <div class="flex justify-between text-xl border-t pt-3">
+                    <span class="font-extrabold text-gray-900">Total</span>
+                    <span class="font-extrabold text-gray-900" id="checkout-total">₹0</span>
+                </div>
+            </div>
+
+            <p id="order-error" class="hidden text-sm font-semibold text-red-600 bg-red-50 rounded-xl p-3"></p>
+
+            <button id="place-order-btn" onclick="placeOrder()" class="w-full btn-primary text-white py-4 rounded-2xl font-bold flex items-center justify-center gap-2 shadow-xl text-base">
+                <i class="fa fa-check-circle text-2xl"></i> <span id="place-order-label">Place Order</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Order success -->
+    <div id="success-backdrop" class="fixed inset-0 bg-black/60 z-[60] hidden backdrop-blur-sm"></div>
+    <div id="success-modal" class="fixed inset-x-4 top-1/2 -translate-y-1/2 max-w-sm mx-auto bg-white rounded-3xl z-[70] p-7 text-center shadow-2xl hidden">
+        <div class="w-20 h-20 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-4xl mb-4"><i class="fa fa-check"></i></div>
+        <h3 class="text-xl font-extrabold text-gray-900">Order placed!</h3>
+        <p class="text-gray-600 mt-1">Order <b id="success-no"></b> · <b id="success-total"></b></p>
+        <p id="success-note" class="text-sm text-gray-500 mt-3"></p>
+        <a id="success-wa" href="#" target="_blank" rel="noopener" class="mt-5 w-full btn-primary text-white py-4 rounded-2xl font-bold flex items-center justify-center gap-2 shadow-xl">
+            <i class="fab fa-whatsapp text-2xl"></i> Also send on WhatsApp
+        </a>
+        <button onclick="closeSuccess()" class="mt-3 w-full py-3 rounded-2xl font-bold text-gray-600 bg-gray-100">Close</button>
+    </div>
+
+    <a id="wa-float" href="https://wa.me/918298827509?text=Hello%20Adarsh%20Retails" class="fixed bottom-28 right-5 bg-green-500 text-white p-4 rounded-full shadow-2xl z-30 hover:scale-110 transition" aria-label="WhatsApp">
+        <i class="fab fa-whatsapp text-3xl"></i>
+    </a>
+
+    <div id="checkout-bar" class="fixed bottom-0 left-0 right-0 bg-white p-4 shadow-2xl border-t hidden z-30">
+        <button onclick="openCart()" class="w-full btn-primary text-white py-4 rounded-2xl font-bold flex justify-between items-center px-6 shadow-xl text-base">
+            <span id="cart-summary">0 Items</span>
+            <span class="flex items-center gap-2">View Cart <i class="fa fa-arrow-right"></i></span>
+        </button>
+    </div>
+
+<script>
+// ===== PWA - Install App + Service Worker =====
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').classList.remove('hidden');
+});
+async function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      document.getElementById('install-banner').classList.add('hidden');
+    }
+    deferredPrompt = null;
+  } else {
+    alert('Open the Chrome menu (3 dots) and tap Add to Home Screen / Install App');
+  }
+}
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.add('hidden');
+});
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.log('SW Fail', err));
+  });
+}
+// ===== PWA END =====
+
+// ===================================================================
+//  Helpers
+// ===================================================================
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n) => { n = Number(n) || 0; return Number.isInteger(n) ? n.toLocaleString('en-IN') : n.toFixed(2); };
+const rs = (n) => '₹' + fmt(n);
+const PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#f3f4f6"/><path d="M14 44l11-14 8 10 6-7 11 11z" fill="#d1d5db"/><circle cx="24" cy="22" r="5" fill="#d1d5db"/></svg>');
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+const cfg = window.ADARSH_CONFIG || {};
+const sb = (window.supabase && cfg.SUPABASE_URL) ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY) : null;
+
+// ===================================================================
+//  GOOGLE LOGIN - NEW
+// ===================================================================
+let currentUser = null;
+async function loginWithGoogle(){
+  if(!sb){ alert('Login is not available right now. Please try again later.'); return; }
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + window.location.pathname }
+  });
+  if(error) alert(error.message);
+}
+async function logout(){
+  if(!sb) return;
+  await sb.auth.signOut();
+  currentUser = null;
+  updateAuthUI();
+  location.reload();
+}
+function updateAuthUI(){
+  const loginBtn = $('#loginBtn');
+  const userArea = $('#userArea');
+  const prompt = $('#checkout-login-prompt');
+  if(currentUser){
+    if(loginBtn) loginBtn.classList.add('hidden');
+    if(userArea){ userArea.classList.remove('hidden'); userArea.classList.add('flex'); }
+    const name = currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email?.split('@')[0] || 'User';
+    const avatar = currentUser.user_metadata?.avatar_url || currentUser.user_metadata?.picture || '';
+    if($('#userName')) $('#userName').textContent = name;
+    if(avatar && $('#userAvatar')){ $('#userAvatar').src = avatar; $('#userAvatar').classList.remove('hidden'); }
+    if(prompt) prompt.classList.add('hidden');
+    // checkout me naam auto-fill
+    if($('#customer-name') && !$('#customer-name').value) $('#customer-name').value = name;
+  } else {
+    if(loginBtn) loginBtn.classList.remove('hidden');
+    if(userArea){ userArea.classList.add('hidden'); userArea.classList.remove('flex'); }
+    if(prompt) prompt.classList.remove('hidden');
+  }
+}
+async function checkAuth(){
+  if(!sb) return;
+  const { data } = await sb.auth.getUser();
+  currentUser = data?.user || null;
+  updateAuthUI();
+  sb.auth.onAuthStateChange((_e, session) => {
+    currentUser = session?.user || null;
+    updateAuthUI();
+  });
+}
+
+// ===================================================================
+//  State
+// ===================================================================
+let settings = {
+  store_name: 'आदर्श रिटेल्स', store_open: true, closed_message: 'The store is closed right now. Please order a little later.',
+  offer_text: '⚡ Free Delivery on ₹499+ | Same Day Delivery', delivery_fee: 40, free_delivery_above: 499,
+  whatsapp_number: '918298827509', phone: '8298827509', upi_id: '9334922498@ybl',
+  location_text: 'Daltenganj, Palamu', hero_badge: 'Trusted by 5000+ Families', hero_timing: '8 AM - 9 PM | COD + UPI'
+};
+let categories = [];
+let products = [];
+let catalogReady = false;
+let cart = lsGet('ar_cart', {});
+let currentCategory = 'all';
+let coupon = null;
+let userLocation = null;
+let userAddress = '';
+let placing = false;
+
+// ===================================================================
+//  Catalog + settings (Supabase)
+// ===================================================================
+async function loadCatalog() {
+  const CACHE = 'ar_catalog_v2';
+  let data = null;
+  try {
+    if (!sb) throw new Error('no supabase');
+    const [c, p, s] = await Promise.all([
+      sb.from('categories').select('id,name,sort_order').order('sort_order').order('name'),
+      sb.from('products').select('id,name,unit,price,mrp,image_url,category_id,in_stock,sort_order').order('sort_order').order('id').limit(1000),
+      sb.from('settings').select('key,value')
+    ]);
+    if (c.error || p.error || s.error) throw (c.error || p.error || s.error);
+    data = { categories: c.data, products: p.data, settings: Object.fromEntries(s.data.map(r => [r.key, r.value])) };
+    lsSet(CACHE, data);
+  } catch (e) {
+    console.warn('Catalog load failed, cache try', e);
+    data = lsGet(CACHE, null);
+  }
+  if (!data) { showCatalogError(); return; }
+  Object.assign(settings, data.settings || {});
+  categories = data.categories || [];
+  const catIds = new Set(categories.map(c => c.id));
+  products = (data.products || []).filter(p => catIds.has(p.category_id)).map(p => ({ ...p, price: Number(p.price), mrp: Number(p.mrp) }));
+  catalogReady = true;
+  Object.keys(cart).forEach(id => { if (!products.some(p => p.id == id)) delete cart[id]; });
+  lsSet('ar_cart', cart);
+  applySettings();
+  renderCategories();
+  renderProducts();
+  updateCartUI();
+}
+
+function showCatalogError() {
+  $('#product-list').innerHTML = `<div class="col-span-2 md:col-span-3 lg:col-span-4 text-center py-16 px-4">
+    <i class="fa fa-wifi text-5xl text-gray-300 mb-4"></i>
+    <p class="font-bold text-gray-700">Could not load products</p>
+    <p class="text-sm text-gray-500 mt-1">Check your internet and try again.</p>
+    <div class="mt-5 flex gap-3 justify-center">
+      <button onclick="location.reload()" class="bg-gray-900 text-white px-5 py-3 rounded-xl font-bold text-sm">Try again</button>
+      <a href="https://wa.me/${esc(settings.whatsapp_number)}?text=Hello" class="bg-green-500 text-white px-5 py-3 rounded-xl font-bold text-sm"><i class="fab fa-whatsapp"></i> WhatsApp</a>
+    </div></div>`;
+}
+
+function applySettings() {
+  $('#offer-text').textContent = settings.offer_text || '';
+  $('#offer-text').classList.toggle('hidden', !settings.offer_text);
+  $('#store-name').textContent = settings.store_name;
+  $('#store-location').textContent = settings.location_text;
+  $('#hero-badge').textContent = settings.hero_badge;
+  $('#hero-timing').textContent = settings.hero_timing;
+  $('#call-link').href = 'tel:' + settings.phone;
+  $('#wa-float').href = `https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent('Hello ' + settings.store_name)}`;
+  $('#upi-id-text').textContent = settings.upi_id;
+  const closed = settings.store_open === false;
+  const b = $('#closed-banner');
+  b.textContent = settings.closed_message;
+  b.classList.toggle('hidden', !closed);
+}
+
+// ===================================================================
+//  Totals
+// ===================================================================
+function subtotal() {
+  return Object.keys(cart).reduce((sum, id) => {
+    const p = products.find(x => x.id == id);
+    return p ? sum + p.price * cart[id] : sum;
+  }, 0);
+}
+function totals() {
+  const sub = subtotal();
+  const discount = coupon ? Math.min(coupon.discount, sub) : 0;
+  const delivery = sub === 0 ? 0 : (sub >= Number(settings.free_delivery_above) ? 0 : Number(settings.delivery_fee));
+  return { sub, discount, delivery, total: sub - discount + delivery };
+}
+
+// ===================================================================
+//  Rendering: categories + products
+// ===================================================================
+function renderCategories() {
+  const mk = (id, name) => {
+    const active = String(currentCategory) === String(id);
+    return `<button onclick="setCategory('${id}')" class="category-btn px-6 py-3 rounded-2xl text-xs whitespace-nowrap ${active ? 'font-bold bg-gray-900 text-white shadow-lg' : 'font-semibold bg-white border-2 border-gray-100 shadow-sm'}">${esc(name)}</button>`;
+  };
+  $('#category-bar').innerHTML = mk('all', 'All Items') + categories.map(c => mk(c.id, c.name)).join('');
+}
+function setCategory(id) {
+  currentCategory = id === 'all' ? 'all' : Number(id);
+  renderCategories();
+  renderProducts();
+}
+
+function renderProducts() {
+  if (!catalogReady) return;
+  const searchText = $('#search').value.trim().toLowerCase();
+  const list = $('#product-list');
+  const filtered = products.filter(p =>
+    (currentCategory === 'all' || p.category_id === currentCategory) &&
+    p.name.toLowerCase().includes(searchText));
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="col-span-2 md:col-span-3 lg:col-span-4 text-center text-gray-400 py-16"><i class="fa fa-search text-5xl mb-4"></i><p class="font-semibold text-gray-600">No products found</p></div>';
+    return;
+  }
+  list.innerHTML = filtered.map(p => {
+    const save = p.mrp - p.price;
+    const qty = cart[p.id];
+    return `
+    <div class="product-card bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
+        <div class="aspect-square bg-gradient-to-br from-gray-50 to-gray-100 p-4 relative">
+            <img src="${esc(p.image_url || PLACEHOLDER)}" alt="${esc(p.name)}" loading="lazy" onerror="this.onerror=null;this.src=PLACEHOLDER" class="w-full h-full object-contain ${p.in_stock ? '' : 'grayscale opacity-60'}">
+            ${save > 0 && p.in_stock ? `<div class="absolute top-3 left-3 bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-md">Save ₹${fmt(save)}</div>` : ''}
+            <button data-wish="${p.id}" aria-label="Wishlist" class="absolute top-2 right-2 w-9 h-9 rounded-full bg-white shadow text-xl">♡</button>
+            ${p.in_stock ? '' : '<div class="absolute top-3 left-3 bg-gray-700 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-md">Out of Stock</div>'}
+        </div>
+        <div class="p-4">
+            <h3 class="font-bold text-sm text-gray-900 line-clamp-2 h-10">${esc(p.name)}</h3>
+            <p class="text-xs text-gray-500 mt-1 font-medium">${esc(p.unit)}</p>
+            <div class="flex items-baseline gap-2 mt-3">
+                <span class="font-extrabold text-2xl text-gray-900">₹${fmt(p.price)}</span>
+                ${save > 0 ? `<span class="text-sm text-gray-400 line-through">₹${fmt(p.mrp)}</span>` : ''}
+            </div>
+            <div class="mt-4">
+                ${!p.in_stock ? `<button disabled class="w-full bg-gray-200 text-gray-500 font-bold py-3 rounded-xl text-sm">Out of Stock</button>` :
+                qty ? `
+                    <div class="flex items-center justify-between bg-gray-900 text-white rounded-xl shadow-md">
+                        <button onclick="updateCart(${p.id}, -1)" class="px-5 py-3 hover:bg-gray-800 rounded-l-xl transition"><i class="fa fa-minus text-xs"></i></button>
+                        <span class="font-bold text-base">${qty}</span>
+                        <button onclick="updateCart(${p.id}, 1)" class="px-5 py-3 hover:bg-gray-800 rounded-r-xl transition"><i class="fa fa-plus text-xs"></i></button>
+                    </div>
+                ` : `
+                    <button onclick="updateCart(${p.id}, 1)" class="w-full bg-gray-900 text-white font-bold py-3 rounded-xl text-sm hover:bg-gray-800 active:scale-95 transition shadow-md">
+                        <i class="fa fa-plus"></i> Add to Cart
+                    </button>
+                `}
+            </div>
+        </div>
+    </div>`;
+  }).join('');
+}
+
+// ===================================================================
+//  Cart
+// ===================================================================
+function updateCart(id, change) {
+  const p = products.find(x => x.id == id);
+  if (!p || (!p.in_stock && change > 0)) return;
+  cart[id] = Math.min(50, (cart[id] || 0) + change);
+  if (cart[id] <= 0) delete cart[id];
+  lsSet('ar_cart', cart);
+  updateCartUI();
+  renderProducts();
+  if ($('#cart-modal').classList.contains('open')) renderCartModal();
+  scheduleCouponCheck();
+}
+
+function updateCartUI() {
+  const totalItems = Object.values(cart).reduce((a, b) => a + b, 0);
+  const countEl = $('#cart-count');
+  const barEl = $('#checkout-bar');
+  if (totalItems > 0) {
+    countEl.textContent = totalItems;
+    countEl.classList.remove('hidden');
+    barEl.classList.remove('hidden');
+    $('#cart-summary').textContent = `${totalItems} Items | ${rs(subtotal())}`;
+  } else {
+    countEl.classList.add('hidden');
+    barEl.classList.add('hidden');
+  }
+}
+
+function openCart() {
+  renderCartModal();
+  $('#cart-backdrop').classList.remove('hidden');
+  $('#cart-modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  revalidateCoupon();
+}
+function closeCart() {
+  $('#cart-backdrop').classList.add('hidden');
+  $('#cart-modal').classList.remove('open');
+  document.body.style.overflow = 'auto';
+}
+
+function renderCartModal() {
+  const box = $('#cart-items');
+  const ids = Object.keys(cart);
+  const btn = $('#checkout-open-btn');
+  if (ids.length === 0) {
+    box.innerHTML = '<div class="text-center text-gray-400 py-20"><i class="fa fa-shopping-bag text-6xl mb-4"></i><p class="font-bold text-gray-600 text-lg">Your cart is empty</p><p class="text-xs mt-2">Add items to get started</p></div>';
+    $('#cart-subtotal').textContent = '₹0';
+    $('#cart-delivery').textContent = '—';
+    $('#cart-delivery').className = 'font-bold text-gray-400';
+    $('#cart-total').textContent = '₹0';
+    $('#discount-row').style.display = 'none';
+    btn.disabled = true;
+    btn.classList.add('opacity-50', 'cursor-not-allowed');
+    return;
+  }
+  btn.disabled = false;
+  btn.classList.remove('opacity-50', 'cursor-not-allowed');
+  box.innerHTML = ids.map(id => {
+    const p = products.find(x => x.id == id);
+    if (!p) return '';
+    const qty = cart[id];
+    return `
+        <div class="bg-white rounded-2xl p-4 flex gap-4 shadow-md border border-gray-100">
+            <img src="${esc(p.image_url || PLACEHOLDER)}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src=PLACEHOLDER" class="w-20 h-20 object-contain rounded-xl bg-gray-50 flex-shrink-0">
+            <div class="flex-1 min-w-0">
+                <p class="font-bold text-sm text-gray-900 line-clamp-2">${esc(p.name)}</p>
+                <p class="text-xs text-gray-500 mt-1">${esc(p.unit)}</p>
+                <p class="font-extrabold text-emerald-600 mt-2 text-lg">${rs(p.price * qty)}</p>
+            </div>
+            <div class="flex flex-col items-center gap-2">
+                <button onclick="updateCart(${p.id}, 1)" class="bg-gray-900 text-white w-9 h-9 rounded-xl text-xs hover:bg-gray-800 shadow-md"><i class="fa fa-plus"></i></button>
+                <span class="font-bold text-base w-9 text-center">${qty}</span>
+                <button onclick="updateCart(${p.id}, -1)" class="bg-gray-100 text-gray-700 w-9 h-9 rounded-xl text-xs hover:bg-gray-200"><i class="fa fa-minus"></i></button>
+            </div>
+        </div>`;
+  }).join('');
+  const t = totals();
+  $('#cart-subtotal').textContent = rs(t.sub);
+  $('#cart-delivery').textContent = t.delivery === 0 ? 'FREE' : rs(t.delivery);
+  $('#cart-delivery').className = t.delivery === 0 ? 'font-bold text-emerald-600' : 'font-bold text-gray-900';
+  $('#cart-total').textContent = rs(t.total);
+  if (t.discount > 0) {
+    $('#discount-row').style.display = 'flex';
+    $('#cart-discount').textContent = `-${rs(t.discount)}`;
+  } else {
+    $('#discount-row').style.display = 'none';
+  }
+}
+
+// ===================================================================
+//  Coupon
+// ===================================================================
+function couponMsg(text, ok) {
+  const el = $('#coupon-msg');
+  el.textContent = text;
+  el.className = 'text-xs mt-2 font-semibold ' + (ok ? 'text-green-600' : 'text-red-600');
+  el.classList.toggle('hidden', !text);
+}
+async function applyCoupon() {
+  const code = $('#coupon-code').value.trim().toUpperCase();
+  if (!code) return;
+  const sub = subtotal();
+  if (!sub) { couponMsg('❌ Add items to your cart first', false); return; }
+  if (!sb) { couponMsg('❌ Coupon cannot be checked right now', false); return; }
+  const { data, error } = await sb.rpc('validate_coupon', { p_code: code, p_subtotal: sub });
+  if (error || !data || !data.valid) {
+    coupon = null;
+    couponMsg('❌ ' + ((data && data.message) || 'Could not check the coupon'), false);
+  } else {
+    coupon = { code: data.code, discount: Number(data.discount) };
+    couponMsg(`✅ Coupon Applied! ${rs(coupon.discount)} discount`, true);
+  }
+  refreshTotalsUI();
+}
+let couponTimer = null;
+function scheduleCouponCheck() {
+  if (!coupon) return;
+  clearTimeout(couponTimer);
+  couponTimer = setTimeout(revalidateCoupon, 350);
+}
+async function revalidateCoupon() {
+  if (!coupon || !sb) return;
+  const sub = subtotal();
+  if (!sub) { coupon = null; couponMsg('', true); $('#coupon-code').value = ''; refreshTotalsUI(); return; }
+  const { data } = await sb.rpc('validate_coupon', { p_code: coupon.code, p_subtotal: sub });
+  if (data && data.valid) {
+    coupon.discount = Number(data.discount);
+    couponMsg(`✅ Coupon Applied! ${rs(coupon.discount)} discount`, true);
+  } else if (data) {
+    couponMsg('❌ Coupon removed: ' + data.message, false);
+    coupon = null;
+  }
+  refreshTotalsUI();
+}
+function refreshTotalsUI() {
+  if ($('#cart-modal').classList.contains('open')) renderCartModal();
+  if ($('#checkout-modal').classList.contains('open')) updateCheckoutSummary();
+}
+
+// ===================================================================
+//  Checkout
+// ===================================================================
+function openCheckout() {
+  if (Object.keys(cart).length === 0) { alert('Cart is empty!'); return; }
+  if (settings.store_open === false) { alert(settings.closed_message); return; }
+  closeCart();
+  const saved = lsGet('ar_customer', {});
+  if (!$('#customer-name').value) $('#customer-name').value = saved.name || (currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '');
+  if (!$('#customer-phone').value) $('#customer-phone').value = saved.phone || '';
+  if (!$('#customer-address').value) $('#customer-address').value = saved.address || '';
+  $('#order-error').classList.add('hidden');
+  $('#checkout-backdrop').classList.remove('hidden');
+  $('#checkout-modal').classList.add('open');
+  updateCheckoutSummary();
+  if (document.querySelector('input[name="payment"]:checked').value === 'upi') generateQR();
+}
+function closeCheckout() {
+  $('#checkout-backdrop').classList.add('hidden');
+  $('#checkout-modal').classList.remove('open');
+}
+function updateCheckoutSummary() {
+  const t = totals();
+  $('#checkout-subtotal').textContent = rs(t.sub);
+  $('#checkout-delivery').textContent = t.delivery === 0 ? 'FREE' : rs(t.delivery);
+  $('#checkout-delivery').className = t.delivery === 0 ? 'font-bold text-emerald-600' : 'font-bold text-gray-900';
+  $('#checkout-total').textContent = rs(t.total);
+  $('#upi-amount').textContent = rs(t.total);
+  if (t.discount > 0) {
+    $('#checkout-discount-row').style.display = 'flex';
+    $('#checkout-discount').textContent = `-${rs(t.discount)}`;
+  } else {
+    $('#checkout-discount-row').style.display = 'none';
+  }
+}
+function generateQR() {
+  const t = totals();
+  const upiLink = `upi://pay?pa=${encodeURIComponent(settings.upi_id)}&pn=${encodeURIComponent(settings.store_name === 'आदर्श रिटेल्स' ? 'Adarsh Retails' : settings.store_name)}&am=${t.total}&cu=INR`;
+  const canvas = $('#qr-code');
+  if (typeof QRCode !== 'undefined' && canvas) {
+    QRCode.toCanvas(canvas, upiLink, { width: 220, margin: 1, color: { dark: '#1F2937', light: '#FFFFFF' } });
+  } else {
+    $('#qr-container').innerHTML = `<div class="text-center p-8 bg-gray-100 rounded-xl"><i class="fa fa-qrcode text-6xl text-gray-400 mb-3"></i><p class="text-sm font-bold text-gray-900 mb-1">UPI ID: ${esc(settings.upi_id)}</p><p class="text-xs text-gray-600">Scan using PhonePe/GPay/Paytm</p><p class="text-lg font-extrabold text-emerald-600 mt-2">Amount: ${rs(t.total)}</p></div>`;
+  }
+}
+document.querySelectorAll('input[name="payment"]').forEach(radio => {
+  radio.addEventListener('change', (e) => {
+    if (e.target.value === 'upi') {
+      $('#upi-section').classList.remove('hidden');
+      generateQR();
+    } else {
+      $('#upi-section').classList.add('hidden');
+    }
+  });
+});
+
+function getLocation() {
+  if (!navigator.geolocation) return;
+  const txt = $('#location-text');
+  txt.textContent = 'Fetching location...';
+  txt.classList.remove('hidden');
+  navigator.geolocation.getCurrentPosition(async (position) => {
+    userLocation = { lat: position.coords.latitude, lng: position.coords.longitude };
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${userLocation.lat}&lon=${userLocation.lng}&format=json`);
+      const data = await res.json();
+      userAddress = data.display_name || `${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}`;
+    } catch (e) {
+      userAddress = `${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}`;
+    }
+    txt.textContent = `📍 ${userAddress}`;
+  }, () => {
+    alert('Location access denied. Please enter address manually.');
+    txt.classList.add('hidden');
+  });
+}
+
+async function compressImage(file, max = 1280, quality = 0.8) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', quality));
+    if (blob) return { blob, ext: 'jpg', type: 'image/jpeg' };
+  } catch (e) {}
+  const ext = (file.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+  return { blob: file, ext, type: file.type || 'image/jpeg' };
+}
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+
+function orderError(msg) {
+  const el = $('#order-error');
+  el.textContent = '⚠️ ' + msg;
+  el.classList.remove('hidden');
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function placeOrder() {
+  if (placing) return;
+  $('#order-error').classList.add('hidden');
+  const paymentMethod = document.querySelector('input[name="payment"]:checked').value;
+  const name = $('#customer-name').value.trim();
+  const phone = $('#customer-phone').value.replace(/\D/g, '').slice(-10);
+  const address = $('#customer-address').value.trim();
+  const file = $('#payment-screenshot').files[0];
+
+  if (settings.store_open === false) { orderError(settings.closed_message); return; }
+  if (!name || !address) { orderError('Please enter your name and address'); return; }
+  if (phone.length !== 10) { orderError('Enter a valid 10-digit mobile number'); return; }
+  if (paymentMethod === 'upi' && !file) { orderError('Upload your UPI payment screenshot'); return; }
+  if (!sb) { orderError('Could not connect to the server. Check your internet.'); return; }
+
+  placing = true;
+  const btn = $('#place-order-btn');
+  btn.disabled = true;
+  $('#place-order-label').textContent = 'Placing order...';
+  try {
+    let shotPath = null;
+    if (paymentMethod === 'upi') {
+      const img = await compressImage(file);
+      shotPath = `orders/${uid()}.${img.ext}`;
+      const up = await sb.storage.from('payment-screenshots').upload(shotPath, img.blob, { contentType: img.type });
+      if (up.error) throw new Error('Screenshot upload failed. Please try again.');
+    }
+    const items = Object.keys(cart).map(id => ({ id: Number(id), qty: cart[id] }));
+    const { data, error } = await sb.rpc('place_order', {
+      p_name: name, p_phone: phone, p_address: address, p_payment: paymentMethod, p_items: items,
+      p_coupon: coupon ? coupon.code : null,
+      p_lat: userLocation ? userLocation.lat : null, p_lng: userLocation ? userLocation.lng : null,
+      p_gps_address: userAddress || null, p_screenshot: shotPath
+    });
+    if (error) throw error;
+    lsSet('ar_customer', { name, phone, address });
+    showSuccess(data, { name, phone, address, paymentMethod });
+  } catch (e) {
+    console.error(e);
+    orderError(e && e.message ? e.message : 'Could not place the order. Please try again.');
+  } finally {
+    placing = false;
+    btn.disabled = false;
+    $('#place-order-label').textContent = 'Place Order';
+  }
+}
+
+function showSuccess(o, c) {
+  let msg = `*🛒 New Order #${o.order_no} - ${settings.store_name}*\n\n`;
+  msg += `*Customer:* ${c.name}\n*Phone:* ${c.phone}\n\n*Order Items:*\n`;
+  (o.items || []).forEach(i => { msg += `• ${i.name} (${i.unit}) x ${i.qty} = ${rs(i.price * i.qty)}\n`; });
+  msg += `\n*Subtotal:* ${rs(o.subtotal)}\n`;
+  if (Number(o.discount) > 0) msg += `*Coupon (${o.coupon}):* -${rs(o.discount)}\n`;
+  msg += `*Delivery:* ${Number(o.delivery_fee) === 0 ? 'FREE' : rs(o.delivery_fee)}\n`;
+  msg += `*Total Amount:* ${rs(o.total)}\n\n`;
+  msg += `*Payment:* ${c.paymentMethod === 'cod' ? 'Cash on Delivery' : 'UPI (screenshot uploaded)'}\n\n`;
+  msg += `*Delivery Address:*\n${c.address}\n`;
+  if (userAddress) msg += `\n*GPS Location:* ${userAddress}\n`;
+  if (userLocation) msg += `https://maps.google.com/?q=${userLocation.lat},${userLocation.lng}\n`;
+
+  $('#success-no').textContent = '#' + o.order_no;
+  $('#success-total').textContent = rs(o.total);
+  $('#success-note').textContent = c.paymentMethod === 'upi'
+    ? 'We have received your payment screenshot. We will confirm your order soon.'
+    : 'We will confirm your order soon. Please keep cash ready at delivery.';
+  $('#success-wa').href = `https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent(msg)}`;
+  $('#success-backdrop').classList.remove('hidden');
+  $('#success-modal').classList.remove('hidden');
+
+  closeCheckout();
+  cart = {}; coupon = null;
+  lsSet('ar_cart', cart);
+  $('#coupon-code').value = '';
+  couponMsg('', true);
+  $('#payment-screenshot').value = '';
+  updateCartUI();
+  renderProducts();
+}
+function closeSuccess() {
+  $('#success-backdrop').classList.add('hidden');
+  $('#success-modal').classList.add('hidden');
+}
+
+// ===================================================================
+//  Start
+// ===================================================================
+updateCartUI();
+checkAuth();
+loadCatalog();
+</script>
+<script src="account.js"></script>
+</body>
+</html>
