@@ -50,7 +50,16 @@
                     </p>
                 </div>
             </div>
-            <div class="flex items-center gap-5">
+            <div class="flex items-center gap-3">
+                <!-- LOGIN / USER - NEW -->
+                <div id="auth-area" class="flex items-center gap-2">
+                    <button id="loginBtn" onclick="loginWithGoogle()" class="bg-gray-900 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"><i class="fab fa-google"></i> Login</button>
+                    <div id="userArea" class="hidden items-center gap-2">
+                        <img id="userAvatar" src="" alt="" class="w-8 h-8 rounded-full border-2 border-emerald-500 hidden">
+                        <span id="userName" class="text-xs font-bold text-gray-900 max-w-[90px] truncate hidden sm:block"></span>
+                        <button onclick="logout()" class="bg-red-50 text-red-600 px-3 py-2 rounded-xl text-xs font-bold">Logout</button>
+                    </div>
+                </div>
                 <a id="call-link" href="tel:8298827509" class="text-gray-800 text-xl" aria-label="Call"><i class="fa fa-phone"></i></a>
                 <div class="relative cursor-pointer" onclick="openCart()" aria-label="Cart">
                     <i class="fa fa-shopping-bag text-gray-800 text-xl"></i>
@@ -155,6 +164,14 @@
         </div>
 
         <div class="p-5 space-y-6">
+            <!-- LOGIN PROMPT IN CHECKOUT - NEW -->
+            <div id="checkout-login-prompt" class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div>
+                    <p class="font-bold text-sm text-gray-900">Login karke fast checkout karein</p>
+                    <p class="text-xs text-gray-500 mt-0.5">Naam apne aap aa jayega</p>
+                </div>
+                <button onclick="loginWithGoogle()" class="bg-gray-900 text-white px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap"><i class="fab fa-google"></i> Login</button>
+            </div>
             <div>
                 <h3 class="font-bold text-gray-900 mb-3 text-base">Select Payment Method</h3>
                 <div class="space-y-3">
@@ -307,6 +324,56 @@ const cfg = window.ADARSH_CONFIG || {};
 const sb = (window.supabase && cfg.SUPABASE_URL) ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY) : null;
 
 // ===================================================================
+//  GOOGLE LOGIN - NEW
+// ===================================================================
+let currentUser = null;
+async function loginWithGoogle(){
+  if(!sb){ alert('Login abhi available nahi hai, thodi der baad try karein'); return; }
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + window.location.pathname }
+  });
+  if(error) alert(error.message);
+}
+async function logout(){
+  if(!sb) return;
+  await sb.auth.signOut();
+  currentUser = null;
+  updateAuthUI();
+  location.reload();
+}
+function updateAuthUI(){
+  const loginBtn = $('#loginBtn');
+  const userArea = $('#userArea');
+  const prompt = $('#checkout-login-prompt');
+  if(currentUser){
+    if(loginBtn) loginBtn.classList.add('hidden');
+    if(userArea){ userArea.classList.remove('hidden'); userArea.classList.add('flex'); }
+    const name = currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email?.split('@')[0] || 'User';
+    const avatar = currentUser.user_metadata?.avatar_url || currentUser.user_metadata?.picture || '';
+    if($('#userName')) $('#userName').textContent = name;
+    if(avatar && $('#userAvatar')){ $('#userAvatar').src = avatar; $('#userAvatar').classList.remove('hidden'); }
+    if(prompt) prompt.classList.add('hidden');
+    // checkout me naam auto-fill
+    if($('#customer-name') && !$('#customer-name').value) $('#customer-name').value = name;
+  } else {
+    if(loginBtn) loginBtn.classList.remove('hidden');
+    if(userArea){ userArea.classList.add('hidden'); userArea.classList.remove('flex'); }
+    if(prompt) prompt.classList.remove('hidden');
+  }
+}
+async function checkAuth(){
+  if(!sb) return;
+  const { data } = await sb.auth.getUser();
+  currentUser = data?.user || null;
+  updateAuthUI();
+  sb.auth.onAuthStateChange((_e, session) => {
+    currentUser = session?.user || null;
+    updateAuthUI();
+  });
+}
+
+// ===================================================================
 //  State
 // ===================================================================
 let settings = {
@@ -318,9 +385,9 @@ let settings = {
 let categories = [];
 let products = [];
 let catalogReady = false;
-let cart = lsGet('ar_cart', {});            // { productId: qty }
+let cart = lsGet('ar_cart', {});
 let currentCategory = 'all';
-let coupon = null;                           // { code, discount }
+let coupon = null;
 let userLocation = null;
 let userAddress = '';
 let placing = false;
@@ -351,7 +418,6 @@ async function loadCatalog() {
   const catIds = new Set(categories.map(c => c.id));
   products = (data.products || []).filter(p => catIds.has(p.category_id)).map(p => ({ ...p, price: Number(p.price), mrp: Number(p.mrp) }));
   catalogReady = true;
-  // cart me se hat chuke products nikalo
   Object.keys(cart).forEach(id => { if (!products.some(p => p.id == id)) delete cart[id]; });
   lsSet('ar_cart', cart);
   applySettings();
@@ -388,7 +454,7 @@ function applySettings() {
 }
 
 // ===================================================================
-//  Totals (preview; asli total server place_order() me tay hota hai)
+//  Totals
 // ===================================================================
 function subtotal() {
   return Object.keys(cart).reduce((sum, id) => {
@@ -559,7 +625,7 @@ function renderCartModal() {
 }
 
 // ===================================================================
-//  Coupon (server se check hota hai)
+//  Coupon
 // ===================================================================
 function couponMsg(text, ok) {
   const el = $('#coupon-msg');
@@ -616,7 +682,7 @@ function openCheckout() {
   if (settings.store_open === false) { alert(settings.closed_message); return; }
   closeCart();
   const saved = lsGet('ar_customer', {});
-  if (!$('#customer-name').value) $('#customer-name').value = saved.name || '';
+  if (!$('#customer-name').value) $('#customer-name').value = saved.name || (currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '');
   if (!$('#customer-phone').value) $('#customer-phone').value = saved.phone || '';
   if (!$('#customer-address').value) $('#customer-address').value = saved.address || '';
   $('#order-error').classList.add('hidden');
@@ -685,7 +751,6 @@ function getLocation() {
   });
 }
 
-// screenshot ko chhota karo (phone ke screenshots bade hote hain)
 async function compressImage(file, max = 1280, quality = 0.8) {
   try {
     const bmp = await createImageBitmap(file);
@@ -697,7 +762,7 @@ async function compressImage(file, max = 1280, quality = 0.8) {
     ctx.drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', quality));
     if (blob) return { blob, ext: 'jpg', type: 'image/jpeg' };
-  } catch (e) { /* original file bhej denge */ }
+  } catch (e) {}
   const ext = (file.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
   return { blob: file, ext, type: file.type || 'image/jpeg' };
 }
@@ -797,6 +862,7 @@ function closeSuccess() {
 //  Start
 // ===================================================================
 updateCartUI();
+checkAuth();
 loadCatalog();
 </script>
 </body>
